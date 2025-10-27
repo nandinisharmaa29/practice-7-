@@ -1,0 +1,584 @@
+practice 7.1 
+/* ============================================
+   FULL PROJECT: React + Express + Axios
+   Title: Connecting React Frontend to Express API Using Axios
+   ============================================ */
+
+/* ====== BACKEND (server.js) ====== */
+
+const express = require("express");
+const cors = require("cors");
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const products = [
+  { id: 1, name: "Laptop", price: 75000 },
+  { id: 2, name: "Smartphone", price: 30000 },
+  { id: 3, name: "Headphones", price: 2500 },
+  { id: 4, name: "Smartwatch", price: 8000 }
+];
+
+app.get("/api/products", (req, res) => {
+  res.json(products);
+});
+
+const PORT = 5000;
+app.listen(PORT, () => console.log(`🚀 Backend running at http://localhost:${PORT}`));
+
+/* ====== FRONTEND (src/App.js) ====== */
+
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+import "./App.css";
+
+function App() {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    axios
+      .get("http://localhost:5000/api/products")
+      .then((response) => {
+        setProducts(response.data);
+        setLoading(false);
+      })
+      .catch(() => {
+        setError("Failed to fetch products.");
+        setLoading(false);
+      });
+  }, []);
+
+  if (loading) return <h2>Loading products...</h2>;
+  if (error) return <h3 style={{ color: "red" }}>{error}</h3>;
+
+  return (
+    <div className="App">
+      <h1>🛍️ Product Catalog</h1>
+      <div className="product-container">
+        {products.map((product) => (
+          <div key={product.id} className="card">
+            <h3>{product.name}</h3>
+            <p>Price: ₹{product.price}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default App;
+
+/* ====== FRONTEND (src/App.css) ====== */
+
+.App {
+  text-align: center;
+  font-family: Arial, sans-serif;
+  padding: 20px;
+}
+
+.product-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.card {
+  background-color: #f9f9f9;
+  border: 1px solid #ddd;
+  width: 200px;
+  border-radius: 10px;
+  padding: 15px;
+  box-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+  transition: 0.3s;
+}
+
+.card:hover {
+  transform: scale(1.05);
+  box-shadow: 3px 3px 10px rgba(0,0,0,0.2);
+}
+
+/* ============================================
+   HOW TO RUN:
+   1️⃣ Create two folders: backend & frontend
+   2️⃣ In backend → add server.js → run:
+       npm init -y
+       npm install express cors
+       node server.js
+   3️⃣ In frontend → create React app:
+       npx create-react-app product-client
+       cd product-client
+       npm install axios
+       Replace App.js & App.css with above code
+       npm start
+   4️⃣ Visit http://localhost:3000
+   ============================================ */
+practice 7.2
+/* ==========================================================
+   PROJECT: Implement Redux Toolkit for State Management in Shopping Cart
+   ========================================================== */
+
+/* ====== Step 1: Install Dependencies ======
+npm install @reduxjs/toolkit react-redux
+*/
+
+/* ====== src/app/store.js ====== */
+import { configureStore } from "@reduxjs/toolkit";
+import cartReducer from "../features/cart/cartSlice";
+
+export const store = configureStore({
+  reducer: {
+    cart: cartReducer,
+  },
+});
+
+/* ====== src/features/cart/cartSlice.js ====== */
+import { createSlice } from "@reduxjs/toolkit";
+
+const initialState = {
+  items: [], // Each item: { id, name, price, quantity }
+};
+
+const cartSlice = createSlice({
+  name: "cart",
+  initialState,
+  reducers: {
+    addToCart: (state, action) => {
+      const item = action.payload;
+      const existing = state.items.find((i) => i.id === item.id);
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        state.items.push({ ...item, quantity: 1 });
+      }
+    },
+    removeFromCart: (state, action) => {
+      const id = action.payload;
+      state.items = state.items.filter((item) => item.id !== id);
+    },
+    updateQuantity: (state, action) => {
+      const { id, quantity } = action.payload;
+      const item = state.items.find((i) => i.id === id);
+      if (item && quantity > 0) item.quantity = quantity;
+    },
+  },
+});
+
+export const { addToCart, removeFromCart, updateQuantity } = cartSlice.actions;
+export default cartSlice.reducer;
+
+/* ====== src/components/ProductList.js ====== */
+import React from "react";
+import { useDispatch } from "react-redux";
+import { addToCart } from "../features/cart/cartSlice";
+
+const products = [
+  { id: 1, name: "Laptop", price: 70000 },
+  { id: 2, name: "Smartphone", price: 30000 },
+  { id: 3, name: "Headphones", price: 2500 },
+  { id: 4, name: "Smartwatch", price: 8000 },
+];
+
+function ProductList() {
+  const dispatch = useDispatch();
+
+  return (
+    <div className="products">
+      <h2>🛍️ Products</h2>
+      <div className="grid">
+        {products.map((p) => (
+          <div className="card" key={p.id}>
+            <h3>{p.name}</h3>
+            <p>₹{p.price}</p>
+            <button onClick={() => dispatch(addToCart(p))}>Add to Cart</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default ProductList;
+
+/* ====== src/components/Cart.js ====== */
+import React from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { removeFromCart, updateQuantity } from "../features/cart/cartSlice";
+
+function Cart() {
+  const items = useSelector((state) => state.cart.items);
+  const dispatch = useDispatch();
+
+  const total = items.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+
+  if (items.length === 0) return <h3>🛒 Cart is empty</h3>;
+
+  return (
+    <div className="cart">
+      <h2>🛒 Your Cart</h2>
+      {items.map((item) => (
+        <div key={item.id} className="cart-item">
+          <span>{item.name}</span>
+          <span>₹{item.price}</span>
+          <input
+            type="number"
+            min="1"
+            value={item.quantity}
+            onChange={(e) =>
+              dispatch(updateQuantity({ id: item.id, quantity: Number(e.target.value) }))
+            }
+          />
+          <button onClick={() => dispatch(removeFromCart(item.id))}>Remove</button>
+        </div>
+      ))}
+      <h3>Total: ₹{total}</h3>
+    </div>
+  );
+}
+
+export default Cart;
+
+/* ====== src/App.js ====== */
+import React from "react";
+import ProductList from "./components/ProductList";
+import Cart from "./components/Cart";
+import "./App.css";
+
+function App() {
+  return (
+    <div className="App">
+      <h1>🛒 Redux Toolkit Shopping Cart</h1>
+      <div className="container">
+        <ProductList />
+        <Cart />
+      </div>
+    </div>
+  );
+}
+
+export default App;
+
+/* ====== src/index.js ====== */
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+import { Provider } from "react-redux";
+import { store } from "./app/store";
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(
+  <Provider store={store}>
+    <App />
+  </Provider>
+);
+
+/* ====== src/App.css ====== */
+.App {
+  text-align: center;
+  font-family: Arial, sans-serif;
+  padding: 20px;
+}
+
+.container {
+  display: flex;
+  justify-content: space-around;
+  margin-top: 20px;
+  align-items: flex-start;
+}
+
+.products, .cart {
+  width: 45%;
+  background: #f9f9f9;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 2px 2px 8px rgba(0,0,0,0.1);
+}
+
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  justify-content: center;
+}
+
+.card {
+  width: 180px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 10px;
+  background: white;
+}
+
+.card button {
+  margin-top: 8px;
+  background: #007bff;
+  color: white;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.card button:hover {
+  background: #0056b3;
+}
+
+.cart-item {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.cart-item input {
+  width: 50px;
+  text-align: center;
+}
+
+/* ==========================================================
+   HOW TO RUN
+   1️⃣ Create a React app: npx create-react-app redux-cart
+   2️⃣ cd redux-cart
+   3️⃣ npm install @reduxjs/toolkit react-redux
+   4️⃣ Replace src folder contents with the above files
+   5️⃣ npm start
+   6️⃣ Try adding/removing/updating products in the cart
+   ========================================================== */
+practice 7.3 
+/* ============================================================
+   REAL-TIME CHAT APPLICATION
+   Backend: Node.js + Express + socket.io
+   Frontend: React + socket.io-client
+   ============================================================ */
+
+/* =========================
+   BACKEND - server.js
+   =========================
+   Save as: server/server.js
+   Run: cd server && npm init -y && npm install express socket.io cors
+        node server.js
+*/
+const express = require('express');
+const http = require('http');
+const cors = require('cors');
+const { Server } = require('socket.io');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const server = http.createServer(app);
+
+// Allow CORS from React dev server (adjust origin if needed)
+const io = new Server(server, {
+  cors: {
+    origin: 'http://localhost:3000',
+    methods: ['GET','POST']
+  }
+});
+
+// In-memory storage of last messages (optional)
+let messages = []; // { id, name, text, time }
+
+io.on('connection', (socket) => {
+  console.log('New client connected:', socket.id);
+
+  // Send existing messages (optional chat history)
+  socket.emit('chat_history', messages);
+
+  // When a client sends a message
+  socket.on('send_message', (msg) => {
+    // msg: { name, text }
+    const message = {
+      id: Date.now() + Math.random().toString(36).slice(2,7),
+      name: msg.name || 'Anonymous',
+      text: msg.text || '',
+      time: new Date().toISOString()
+    };
+    // Save (keep last 100)
+    messages.push(message);
+    if (messages.length > 100) messages.shift();
+
+    // Broadcast to all clients
+    io.emit('receive_message', message);
+  });
+
+  socket.on('disconnect', () => {
+    console.log('Client disconnected:', socket.id);
+  });
+});
+
+// Simple health endpoint
+app.get('/', (req, res) => res.send({ status: 'Chat server running' }));
+
+const PORT = process.env.PORT || 5000;
+server.listen(PORT, () => console.log(`Socket.io server running on http://localhost:${PORT}`));
+
+/* =========================
+   FRONTEND - React
+   =========================
+   Create React app: npx create-react-app chat-client
+   cd chat-client
+   npm install socket.io-client
+   Replace src/App.js and src/index.js and src/App.css as below
+*/
+
+/* ===== src/App.js ===== */
+import React, { useEffect, useRef, useState } from 'react';
+import { io } from 'socket.io-client';
+import './App.css';
+
+const SOCKET_SERVER_URL = 'http://localhost:5000'; // backend url
+
+function App() {
+  const [name, setName] = useState('');
+  const [text, setText] = useState('');
+  const [messages, setMessages] = useState([]);
+  const socketRef = useRef(null);
+  const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    // Connect
+    const socket = io(SOCKET_SERVER_URL, { transports: ['websocket'] });
+    socketRef.current = socket;
+
+    // Listen for chat history (optional)
+    socket.on('chat_history', (history) => {
+      setMessages(history);
+    });
+
+    // When a new message is received
+    socket.on('receive_message', (message) => {
+      setMessages(prev => [...prev, message]);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    // Scroll to bottom when messages update
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const handleSend = (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    const payload = { name: name.trim() || 'Anonymous', text: text.trim() };
+    socketRef.current.emit('send_message', payload);
+    setText('');
+  };
+
+  return (
+    <div className="app">
+      <h1>🔊 Real-time Chat</h1>
+
+      <div className="chat-container">
+        <div className="sidebar">
+          <label>
+            Your name
+            <input
+              type="text"
+              value={name}
+              placeholder="Enter your name"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <p className="hint">Open multiple windows to test real-time messaging.</p>
+        </div>
+
+        <div className="chat-panel">
+          <div className="messages">
+            {messages.map((m) => (
+              <div key={m.id} className="message">
+                <div className="meta">
+                  <strong>{m.name}</strong>
+                  <span className="time">{new Date(m.time).toLocaleTimeString()}</span>
+                </div>
+                <div className="text">{m.text}</div>
+              </div>
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
+
+          <form className="composer" onSubmit={handleSend}>
+            <input
+              type="text"
+              value={text}
+              placeholder="Type a message..."
+              onChange={(e) => setText(e.target.value)}
+            />
+            <button type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default App;
+
+/* ===== src/index.js ===== */
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './index.css';
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+
+/* ===== src/App.css ===== */
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+.app { padding: 20px; max-width: 1000px; margin: 0 auto; }
+h1 { text-align: center; margin-bottom: 18px; }
+.chat-container { display: flex; gap: 16px; }
+.sidebar { width: 220px; background: #f5f5f5; padding: 12px; border-radius: 8px; height: 500px; }
+.sidebar input { width: 100%; padding: 8px; margin-top: 8px; border-radius: 6px; border: 1px solid #ccc; }
+.hint { margin-top: 12px; color: #666; font-size: 13px; }
+.chat-panel { flex: 1; display: flex; flex-direction: column; height: 500px; border-radius: 8px; overflow: hidden; border: 1px solid #e0e0e0; }
+.messages { flex: 1; padding: 12px; overflow-y: auto; background: #fff; }
+.message { margin-bottom: 12px; padding: 8px 10px; border-radius: 8px; background: #f1f7ff; box-shadow: 0 1px 0 rgba(0,0,0,0.03); }
+.meta { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; color: #333; }
+.text { font-size: 15px; color: #222; }
+.composer { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #eee; background: #fafafa; }
+.composer input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #ccc; }
+.composer button { padding: 10px 16px; border-radius: 6px; border: none; background: #007bff; color: white; cursor: pointer; }
+.composer button:hover { background: #0056b3; }
+
+/* ===== src/index.css ===== */
+html, body, #root { height: 100%; }
+
+/* ============================================================
+   HOW TO RUN (quick guide)
+   ============================================================
+   Backend:
+     mkdir server
+     (put server.js inside server/)
+     cd server
+     npm init -y
+     npm install express socket.io cors
+     node server.js
+     -> server runs on http://localhost:5000
+
+   Frontend:
+     npx create-react-app chat-client
+     cd chat-client
+     npm install socket.io-client
+     replace src/App.js, src/index.js, src/App.css, src/index.css with above content
+     npm start
+     -> frontend runs on http://localhost:3000
+
+   Test:
+     Open http://localhost:3000 in multiple browser windows/tabs,
+     enter a name and send messages — messages should appear in real time.
+   ============================================================ */
+
+
+
